@@ -1,0 +1,48 @@
+name: diary-stats
+
+# The index in README.md is generated, never hand-edited. Every push to
+# entries/ regenerates it and commits the result, so "who wrote how many
+# pages, on what streak" is always current without anyone running anything.
+#
+# The commit this workflow makes touches only README.md, which is not in the
+# paths filter below - so it cannot trigger itself into a loop.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "entries/**"
+      - "scripts/stats.mjs"
+      - "TEMPLATE.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history: attribution reads `git log` for each page.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Regenerate index
+        run: node scripts/stats.mjs
+
+      - name: Commit if changed
+        run: |
+          if git diff --quiet README.md; then
+            echo "index already current"
+            exit 0
+          fi
+          git config user.name "blackstudy-diary[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          git commit -m "Update diary index"
+          git push
